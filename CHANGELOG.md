@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+### Added
+- **Filter for titles that are new since the last visit**
+
+### Fixed
+- **filter bars missing after an ICEportal API change**
+
 ## 0.5.0
 
 ### Added

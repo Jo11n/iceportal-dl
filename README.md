@@ -10,7 +10,7 @@ A userscript that helps when downloading media (audiobooks, podcasts, magazines)
 - Adds metadata (audiobooks)
 - Optionally combines many small audio files into one large file (audiobooks)
 - Remembers download progress with checkmarks and partial-track counts (magazines per issue)
-- Marks titles that are new since the last visit with [NEU]
+- Marks titles that are new since the last visit with [NEU] and can filter for them
 
 
 ![Screenshot](screenshot.png)

@@ -2,7 +2,7 @@
 // @name         ICEportal-dl Media Downloader
 // @name:de      ICEportal-dl Media Downloader
 // @namespace    https://github.com/Jo11n/iceportal-dl
-// @version      0.5.0
+// @version      0.6.0
 // @description  Download helper for the ICEportal of DB (audiobooks, podcasts, and magazines)
 // @description:de  Download-Helfer für das ICEportal der DB (Audiobücher, Podcasts und Zeitschriften)
 // @author       Jo11n
@@ -128,10 +128,15 @@
     zeit_laengerals2stunden: '> 2h',
   };
 
+  function filterDefs(group) {
+    if (!group.filter) return [];
+    return group.filter.facets.flatMap(facet => facet.items).filter(f => f.id !== 'alle');
+  }
+
   async function listBooks() {
     const data = await fetchJSON('/api1/rs/page/hoerbuecher');
     const group = data.teaserGroups[0];
-    audiobookFilterDefs = (group.filter && group.filter.items || []).filter(f => f.id !== 'alle');
+    audiobookFilterDefs = filterDefs(group);
     const books = group.items
       // skip promo/ad tiles (type "adCard") whose href points off-site.
       .filter(item => item.type === 'audio')
@@ -162,7 +167,7 @@
   async function listPodcasts() {
     const data = await fetchJSON('/api1/rs/page/podcasts');
     const group = data.teaserGroups[0];
-    podcastFilterDefs = (group.filter && group.filter.items || []).filter(f => f.id !== 'alle');
+    podcastFilterDefs = filterDefs(group);
     const podcasts = group.items
       .filter(item => item.type === 'audio')
       .sort((a, b) => a.title.localeCompare(b.title))
@@ -194,7 +199,7 @@
   async function listMagazines() {
     const data = await fetchJSON('/api1/rs/page/zeitungskiosk');
     const group = data.teaserGroups[0];
-    magazineFilterDefs = (group.filter && group.filter.items || []).filter(f => f.id !== 'alle');
+    magazineFilterDefs = filterDefs(group);
     return group.items
       .filter(item => item.marker && item.marker.text === 'Freies Exemplar')
       .sort((a, b) => a.title.localeCompare(b.title))
@@ -1283,11 +1288,38 @@
   let selectedPodcastDurationFilter = '';
   let selectedMagazineTopicFilter = '';
   let selectedMagazineFormatFilter = '';
+  let showOnlyNewBooks = false;
+  let showOnlyNewPodcasts = false;
+  let showOnlyNewMagazines = false;
+
+  // Shown only when the list has new items; callers reset their flag otherwise,
+  // so a hidden toggle can't keep the list empty.
+  function buildNewToggle(items, active, onToggle) {
+    const count = items.filter(item => item.isNew).length;
+    if (count === 0) return null;
+    const btn = makeButton(`Neu (${count})`, { flexShrink: '0', border: `1px solid ${COLORS.accent}` });
+    btn.title = 'Nur Einträge zeigen, die seit dem letzten Besuch neu sind';
+    let on = active;
+    const paint = () => {
+      css(btn, on
+        ? { background: COLORS.accent, color: COLORS.accentText, textShadow: 'none' }
+        : { background: COLORS.btnBg, color: COLORS.textLight, textShadow: textGlow(COLORS.accent) });
+      btn.setAttribute('aria-pressed', String(on));
+    };
+    paint();
+    btn.onclick = () => {
+      on = !on;
+      paint();
+      onToggle(on);
+    };
+    return btn;
+  }
 
   function renderBooks(books) {
     const list = document.getElementById('ice-dl-list');
     if (!list) return;
     list.innerHTML = '';
+    if (!books.some(b => b.isNew)) showOnlyNewBooks = false;
 
     const filterBar = buildAudiobookFilterBar(books);
     if (filterBar) list.appendChild(filterBar);
@@ -1327,15 +1359,23 @@
     }));
     wrapper.appendChild(topRow);
 
+    const secondRow = document.createElement('div');
+    css(secondRow, { display: 'flex', gap: '6px' });
     if (genreDefs.length > 0) {
-      const genreRow = document.createElement('div');
-      css(genreRow, { display: 'flex' });
-      genreRow.appendChild(buildFilterSelect('Alle Genres', genreDefs, selectedGenreFilter, value => {
+      secondRow.appendChild(buildFilterSelect('Alle Genres', genreDefs, selectedGenreFilter, value => {
         selectedGenreFilter = value;
         rerender();
       }));
-      wrapper.appendChild(genreRow);
     }
+    const newToggle = buildNewToggle(books, showOnlyNewBooks, value => {
+      showOnlyNewBooks = value;
+      rerender();
+    });
+    if (newToggle) {
+      if (genreDefs.length === 0) css(newToggle, { width: '100%' });
+      secondRow.appendChild(newToggle);
+    }
+    if (secondRow.hasChildNodes()) wrapper.appendChild(secondRow);
 
     return wrapper;
   }
@@ -1395,7 +1435,8 @@
     const filtered = books.filter(b =>
       (!selectedTypeFilter || b.filterIds.includes(selectedTypeFilter)) &&
       (!selectedDurationFilter || b.filterIds.includes(selectedDurationFilter)) &&
-      (!selectedGenreFilter || b.genre === selectedGenreFilter)
+      (!selectedGenreFilter || b.genre === selectedGenreFilter) &&
+      (!showOnlyNewBooks || b.isNew)
     );
 
     if (filtered.length === 0) {
@@ -1633,6 +1674,7 @@
     const list = document.getElementById('ice-dl-list');
     if (!list) return;
     list.innerHTML = '';
+    if (!magazines.some(m => m.isNew)) showOnlyNewMagazines = false;
 
     const filterBar = buildMagazineFilterBar(magazines);
     if (filterBar) list.appendChild(filterBar);
@@ -1666,7 +1708,17 @@
       selectedMagazineFormatFilter = value;
       rerender();
     }));
-    return row;
+    const newToggle = buildNewToggle(magazines, showOnlyNewMagazines, value => {
+      showOnlyNewMagazines = value;
+      rerender();
+    });
+    if (!newToggle) return row;
+    css(row, { marginBottom: '6px' });
+    css(newToggle, { width: '100%' });
+    const wrapper = document.createElement('div');
+    css(wrapper, { marginBottom: '10px' });
+    wrapper.append(row, newToggle);
+    return wrapper;
   }
 
   function renderMagazineItems(magazines, list) {
@@ -1675,7 +1727,8 @@
 
     const filtered = magazines.filter(m =>
       (!selectedMagazineTopicFilter || m.filterIds.includes(selectedMagazineTopicFilter)) &&
-      (!selectedMagazineFormatFilter || m.filterIds.includes(selectedMagazineFormatFilter))
+      (!selectedMagazineFormatFilter || m.filterIds.includes(selectedMagazineFormatFilter)) &&
+      (!showOnlyNewMagazines || m.isNew)
     );
 
     if (filtered.length === 0) {
@@ -1769,6 +1822,7 @@
     const list = document.getElementById('ice-dl-list');
     if (!list) return;
     list.innerHTML = '';
+    if (!podcasts.some(p => p.isNew)) showOnlyNewPodcasts = false;
 
     const filterBar = buildPodcastFilterBar(podcasts);
     if (filterBar) list.appendChild(filterBar);
@@ -1805,6 +1859,14 @@
       rerender();
     }));
     wrapper.appendChild(topRow);
+    const newToggle = buildNewToggle(podcasts, showOnlyNewPodcasts, value => {
+      showOnlyNewPodcasts = value;
+      rerender();
+    });
+    if (newToggle) {
+      css(newToggle, { width: '100%' });
+      wrapper.appendChild(newToggle);
+    }
 
     return wrapper;
   }
@@ -1815,7 +1877,8 @@
 
     const filtered = podcasts.filter(p =>
       (!selectedPodcastTypeFilter || p.filterIds.includes(selectedPodcastTypeFilter)) &&
-      (!selectedPodcastDurationFilter || p.filterIds.includes(selectedPodcastDurationFilter))
+      (!selectedPodcastDurationFilter || p.filterIds.includes(selectedPodcastDurationFilter)) &&
+      (!showOnlyNewPodcasts || p.isNew)
     );
 
     if (filtered.length === 0) {

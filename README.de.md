@@ -10,7 +10,7 @@ Ein Userscript, das beim Download von Medien (Hörbücher, Podcasts, Magazine) a
 - Fügt Meta-Daten hinzu (Hörbücher)
 - Baut optional aus vielen kleinen Audiodateien eine große (Hörbücher)
 - Merkt sich Download-Fortschritt mit Checkmarks und Teilzähler (Magazine je Ausgabe)
-- Markiert Titel, die seit dem letzten Besuch neu sind, mit [NEU]
+- Markiert Titel, die seit dem letzten Besuch neu sind, mit [NEU] und kann nach ihnen filtern
 
 
 ![Screenshot](screenshot.png)
